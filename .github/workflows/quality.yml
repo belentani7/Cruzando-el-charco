@@ -12,6 +12,7 @@ permissions:
 jobs:
   static-checks:
     runs-on: ubuntu-latest
+      timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -40,6 +41,7 @@ jobs:
   # bloqueados a `manuallyVerifiedDomains` o a `--exclude`, y pon `fail: true`.
   links:
     runs-on: ubuntu-latest
+      timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Check public links
