@@ -1,8 +1,21 @@
-name: Deploy GitHub Pages
-
+name: Publish Cruzando el Charco
 on:
   push:
     branches: [main]
+    paths:
+      - "index.html"
+      - "legal.html"
+      - "404.html"
+      - "assets/**"
+      - "data/**"
+      - "manifest.webmanifest"
+      - "robots.txt"
+      - "sw.js"
+      - "scripts/build-pages.mjs"
+      - "scripts/check-dist.mjs"
+      - "scripts/check-site.mjs"
+      - "scripts/i18n-audit.mjs"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -11,28 +24,31 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: cruzando-pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-      timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run check && npm run html:validate && npm run build
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+          node-version: "22"
+      - name: Validate content, languages and publishable files
+        run: |
+          node scripts/check-site.mjs
+          node scripts/i18n-audit.mjs
+          node scripts/build-pages.mjs
+          node scripts/check-dist.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4

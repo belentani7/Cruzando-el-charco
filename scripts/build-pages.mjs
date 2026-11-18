@@ -26,8 +26,6 @@ const files = [
   "sw.js",
   "assets",
   "data",
-  "open-data",
-  "magic",
   "README.md",
   "PROMPT-MASTER.md",
   "AGENTS.md",
