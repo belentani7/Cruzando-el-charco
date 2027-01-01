@@ -1,3 +1,4 @@
+import { remoteResourceUrls } from "./public-refs.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -73,11 +74,9 @@ if (absoluteClaims.some((pattern) => pattern.test(combined))) errors.push("Absol
 if ((html.match(/<section\b/g) || []).length < 10) errors.push("Fewer than 10 content sections");
 if ((dataJs.match(/title:/g) || []).length < 40) errors.push("Content catalogue unexpectedly thin");
 if (!/skip.*quickExit/s.test(dataJs) || (dataJs.match(/^\s{4}[a-z][A-Za-z0-9]*:/gm) || []).length < 100) errors.push("Locale catalogue looks incomplete");
-for (const page of ["legal.html", "404.html", "ecosistema.html"]) {
+for (const page of ["index.html", "legal.html", "404.html", "ecosistema.html"]) {
   const pageHtml = await readFile(join(root, page), "utf8");
-  const remote = [...pageHtml.matchAll(/<(?:script|link|img)\b[^>]*?\b(?:src|href)="([^"]+)"/g)]
-    .map((match) => match[1])
-    .filter((url) => /^https?:\/\//i.test(url) && !/^https:\/\/github\.com/i.test(url));
+  const remote = remoteResourceUrls(pageHtml, page);
   if (remote.length) errors.push(`${page} loads remote assets: ${remote.slice(0, 3).join(", ")}`);
   if (!/Content-Security-Policy/.test(pageHtml)) errors.push(`${page} has no CSP meta tag`);
 }

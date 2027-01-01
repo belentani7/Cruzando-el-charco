@@ -10,7 +10,9 @@
 
 // Sube esta version al cambiar CORE. Un nombre distinto hace que el navegador
 // instale el cache nuevo y borre el viejo (ver el evento activate).
-const CACHE = "cruzando-el-charco-v4";
+const CACHE_PREFIX = "cruzando-el-charco-";
+const CACHE = "cruzando-el-charco-v5";
+const scopedMatch = async (request) => (await caches.open(CACHE)).match(request);
 
 // Todo lo que debe estar disponible sin conexion.
 // Al anadir un archivo critico, anadelo aqui o no estara offline.
@@ -37,13 +39,15 @@ self.addEventListener("install", (event) => {
 // Sin esto, cada despliegue dejaria copias viejas ocupando espacio en el movil.
 // clients.claim() hace que la pestana ya abierta use esta version sin recargar.
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (event) => {
   // Solo interceptamos GET del propio sitio. Las peticiones a otros dominios
   // (por ejemplo la API del agente) deben pasar intactas a la red.
-  if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
+  const requestUrl = new URL(event.request.url);
+  const scope = new URL(self.registration.scope);
+  if (event.request.method !== "GET" || requestUrl.origin !== scope.origin || !requestUrl.pathname.startsWith(scope.pathname)) return;
 
   // NOTICIAS: red primero, cache como respaldo.
   // Se eligio asi porque una noticia desactualizada sobre tramites o plazos
@@ -51,10 +55,12 @@ self.addEventListener("fetch", (event) => {
   // siempre lo ultimo y caer al cache solo si de verdad no hay conexion.
   if (event.request.url.endsWith("data/news.json")) {
     event.respondWith(fetch(event.request).then((response) => {
-      const copy = response.clone();
-      caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+      if (response.ok && !response.redirected) {
+        const copy = response.clone();
+        event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy)));
+      }
       return response;
-    }).catch(() => caches.match(event.request)));
+    }).catch(() => scopedMatch(event.request)));
     return;
   }
 
@@ -62,7 +68,7 @@ self.addEventListener("fetch", (event) => {
   // la portada cacheada en lugar de una pantalla de error del navegador. Una
   // persona buscando ayuda no debería ver un dinosaurio.
   if (event.request.mode === "navigate") {
-    event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request).catch(() => caches.match("index.html"))));
+    event.respondWith(scopedMatch(event.request).then((cached) => cached || fetch(event.request).catch(() => scopedMatch("index.html"))));
     return;
   }
 
@@ -70,8 +76,11 @@ self.addEventListener("fetch", (event) => {
   // Es lo contrario que las noticias, y a proposito: el diseno, los estilos y
   // los textos cambian poco, y servir desde cache hace la web instantanea en un
   // movil modesto. Lo que no este cacheado se pide a la red y se guarda.
-  event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request).then((response) => {
-    if (response.ok) caches.open(CACHE).then((cache) => cache.put(event.request, response.clone()));
+  event.respondWith(scopedMatch(event.request).then((cached) => cached || fetch(event.request).then((response) => {
+    if (response.ok && !response.redirected) {
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(event.request, copy)));
+    }
     return response;
   })));
 });

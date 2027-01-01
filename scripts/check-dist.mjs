@@ -10,6 +10,7 @@
  *
  * Uso: node scripts/build-pages.mjs && node scripts/check-dist.mjs
  */
+import { remoteResourceUrls } from "./public-refs.mjs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, normalize } from "node:path";
@@ -44,21 +45,20 @@ const htmlFiles = files.filter((file) => file.endsWith(".html"));
 for (const file of htmlFiles) {
   const html = await readFile(file, "utf8");
   const relative = file.slice(dist.length + 1);
+  for (const resource of remoteResourceUrls(html, relative)) failures.push(`${relative}: carga un recurso remoto (${resource})`);
   const references = [
     ...[...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]),
     ...[...html.matchAll(/content="[^"]*url=([^"]+)"/g)].map((match) => match[1])
   ];
   for (const reference of references) {
     if (/^(https?:|mailto:|tel:|data:|#)/.test(reference)) {
-      if (/^https?:\/\//.test(reference)) {
-        // El sitio solo puede enlazar fuera, nunca cargar recursos remotos.
-        if (/(?:src)="http/.test(html) || /<link[^>]+href="http/.test(html)) {
-          failures.push(`${relative}: carga un recurso remoto (${reference})`);
-        }
-      }
       continue;
     }
     const [path] = reference.split("#");
+    if (path.startsWith("/") || path.includes("\\") || path.split("/").includes("..")) {
+      failures.push(`${relative}: referencia fuera del proyecto → ${reference}`);
+      continue;
+    }
     if (!path) continue;
     // Los enlaces relativos se resuelven contra la carpeta del propio archivo.
     const target = normalize(join(dirname(file), path));
