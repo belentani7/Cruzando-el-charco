@@ -1,5 +1,5 @@
-import { remoteResourceUrls } from "./public-refs.mjs";
 #!/usr/bin/env node
+import { remoteResourceUrls } from "./public-refs.mjs";
 /*
  * dom-audit.mjs — auditoría funcional sin navegador (jsdom).
  *
