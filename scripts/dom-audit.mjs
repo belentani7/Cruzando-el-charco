@@ -1,3 +1,4 @@
+import { remoteResourceUrls } from "./public-refs.mjs";
 #!/usr/bin/env node
 /*
  * dom-audit.mjs — auditoría funcional sin navegador (jsdom).
@@ -109,7 +110,7 @@ const staticPhones = [...html.matchAll(/<a class="phone" href="tel:(\d+)"/g)].ma
 check(html.includes("GENERATED:emergency-grid"), "index.html contiene el bloque estático generado");
 check(staticPhones.length === content.emergencies.length, "fallback sin JS con todos los teléfonos", `${staticPhones.length}/${content.emergencies.length}`);
 check(!/<script src="https?:/.test(html), "sin scripts remotos");
-check(!/<link[^>]+href="https?:/.test(html), "sin hojas de estilo remotas");
+check(remoteResourceUrls(html, "index.html").length === 0, "sin recursos remotos; canonical SEO permitido solo para esta página");
 check(/meta http-equiv="Content-Security-Policy"/.test(html), "CSP declarada en index.html");
 
 /* ------------------------------------------------------- 2. ejecución ---- */
